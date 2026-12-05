@@ -281,6 +281,8 @@ with st.sidebar:
     page = st.radio("Menu utama", list(PAGES), label_visibility="collapsed")
     st.divider()
     st.caption("Alat skrining, **bukan** diagnosis medis.")
+    st.caption("**KELOMPOK 4**  \nNeng Widia Hamdani (2402313)  \nRainta Allaia (2405322)  \n"
+               "Syam Syam Sanjaya (2404453)  \nYudhistira Aulia Chandra (2405265)  \n**FISIKA | 2024**")
 
 st.title("Sistem Skrining Dini Hipoksemia")
 st.caption("Berbasis sensor MAX30102 dan Fuzzy Inference System Sugeno orde nol")
