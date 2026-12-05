@@ -276,9 +276,9 @@ def page_riwayat():
 FOTO = Path(__file__).parent / "assets" / "foto"
 
 ANGGOTA = [("Neng Widia Hamdani", "2402313", "Instrumentasi"),
-           ("Rainta Allaia", "2405322", "Instrumentasi"),
+           ("Rainta Allaia", "2405322", "Material"),
            ("Syam Syam Sanjaya", "2404453", "Instrumentasi"),
-           ("Yudhistira Aulia Chandra", "2405265", "Material")]
+           ("Yudhistira Aulia Chandra", "2405265", "Instrumentasi")]
 DOSEN = ["Dr. Ahmad Aminudin, M.Si.", "Lathifa Nur Ramdhania, M.Sc."]
 MATKUL = [("Sistem Instrumentasi", "Karakteristik sensor", "Penggunaan sensor MAX30102"),
           ("Instrumentasi Cerdas", "Logika fuzzy", "FIS Sugeno orde nol"),
