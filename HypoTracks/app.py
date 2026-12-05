@@ -7,6 +7,7 @@ Online         :  deploy repo di Streamlit Community Cloud (lihat README.md)
 import hmac
 import time
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -270,10 +271,137 @@ def page_riwayat():
     st.download_button("⬇ Unduh CSV", df.to_csv(index=False).encode("utf-8-sig"), nama, "text/csv")
 
 
+# ---------------------------------------------------------------- 5. informasi sistem & 6. tentang kami
+
+FOTO = Path(__file__).parent / "assets" / "foto"
+
+ANGGOTA = [("Neng Widia Hamdani", "2402313", "Instrumentasi"),
+           ("Rainta Allaia", "2405322", "Instrumentasi"),
+           ("Syam Syam Sanjaya", "2404453", "Instrumentasi"),
+           ("Yudhistira Aulia Chandra", "2405265", "Material")]
+DOSEN = ["Dr. Ahmad Aminudin, M.Si.", "Lathifa Nur Ramdhania, M.Sc."]
+MATKUL = [("Sistem Instrumentasi", "Karakteristik sensor", "Penggunaan sensor MAX30102"),
+          ("Instrumentasi Cerdas", "Logika fuzzy", "FIS Sugeno orde nol"),
+          ("Fisika Medis", "Analisis sinyal PPG", "Skrining hipoksemia")]
+
+
+def tabel(kolom, baris):
+    st.dataframe(pd.DataFrame(baris, columns=kolom), hide_index=True, use_container_width=True)
+
+
+def himpunan(sets):
+    def teks(x):
+        return "-∞" if x == fis.NEG else "∞" if x == fis.POS else f"{x:g}"
+    return [(n, ", ".join(map(teks, p))) for n, p in sets.items()]
+
+
+def page_informasi():
+    st.subheader("Informasi Sistem")
+    t1, t2, t3, t4, t5 = st.tabs(["Deskripsi", "Komponen & Sensor", "PPG & Fuzzy Sugeno",
+                                  "Variabel", "Referensi"])
+    with t1:
+        st.markdown("""
+**Hipoksemia** adalah kondisi rendahnya kadar oksigen dalam darah arteri. Sistem ini melakukan **skrining dini**
+dengan mengukur saturasi oksigen (SpO₂) dan detak jantung dari ujung jari, lalu mengklasifikasikannya
+menggunakan logika fuzzy Sugeno menjadi **Normal, Hipoksemia Ringan, Sedang, atau Berat**.
+
+**Alur kerja:** jari pada MAX30102 → ESP32 mengolah sinyal PPG → FIS Sugeno → hasil di OLED →
+data dikirim lewat WiFi ke Firebase → ditampilkan di website.
+
+Satu pengukuran berlangsung **30 detik**; 10 detik pertama dipakai untuk stabilisasi sinyal.
+""")
+        st.warning("Alat ini untuk skrining dalam proyek kuliah, bukan alat diagnosis medis.")
+        st.markdown("**Keterkaitan dengan mata kuliah**")
+        tabel(["Mata kuliah", "Syarat proyek", "Penerapan"], MATKUL)
+    with t2:
+        st.markdown("**Komponen dan perangkat**")
+        tabel(["Perangkat", "Fungsi"], [
+            ("ESP32", "Pengolah sinyal, menjalankan FIS, koneksi WiFi"),
+            ("MAX30102", "Sensor PPG (LED merah, LED inframerah, fotodetektor)"),
+            ("OLED SSD1306 0,96\" 128×64", "Menampilkan hasil klasifikasi"),
+            ("Firebase Realtime Database", "Penyimpanan data dan perintah"),
+            ("Streamlit", "Website pemantauan")])
+        st.caption("Wiring I2C bersama: VIN → 3V3, GND → GND, SDA → GPIO21, SCL → GPIO22.")
+        st.markdown("**Karakteristik sensor MAX30102** (datasheet)")
+        tabel(["Parameter", "Nilai"], [
+            ("Panjang gelombang puncak LED", "Merah ±660 nm, inframerah ±880 nm"),
+            ("Resolusi ADC", "sampai 18 bit"), ("Laju sampel", "50 – 3200 sampel/detik"),
+            ("Lebar pulsa LED", "69 – 411 µs"), ("Arus LED", "dapat diprogram, 0 – ±50 mA"),
+            ("Catu daya IC", "1,8 V (inti) dan 3,3 V (LED)"), ("Antarmuka", "I2C, FIFO 32 sampel")])
+        st.markdown("**Konfigurasi yang dipakai pada alat**")
+        tabel(["Pengaturan", "Nilai"], [
+            ("Mode", "Merah + inframerah"), ("Laju sampel", "400 sps, rata-rata 4 → 100 sampel/detik"),
+            ("Lebar pulsa / rentang ADC", "411 µs / 4096 nA"), ("Ambang deteksi jari", "IR ≥ 50.000"),
+            ("Jendela hitung SpO₂", "4 detik, diperbarui tiap 1 detik")])
+    with t3:
+        st.markdown("""
+**Photoplethysmography (PPG)** mengukur perubahan volume darah secara optik. Sinyalnya terdiri atas komponen
+**AC** (berdenyut mengikuti jantung) dan **DC** (jaringan, darah vena, dan volume darah tetap).
+Hemoglobin beroksigen dan tidak beroksigen menyerap cahaya merah dan inframerah secara berbeda,
+sehingga SpO₂ dapat diperkirakan dari rasio berikut:
+""")
+        st.latex(r"R = \frac{AC_{merah}/DC_{merah}}{AC_{IR}/DC_{IR}}")
+        st.latex(r"SpO_2 = -45{,}060\,R^2 + 30{,}354\,R + 94{,}845")
+        st.caption("Koefisien awal dari rancangan referensi Maxim; perlu dibandingkan dengan pulse oximeter komersial.")
+        st.markdown("Detak jantung dihitung dari selang antardetak (RR): **BPM = 60000 / RR rata-rata (ms)**.")
+        st.markdown("""
+**Metode Fuzzy Sugeno orde nol**
+1. **Fuzzifikasi:** SpO₂ dan BPM diubah menjadi derajat keanggotaan (fungsi trapesium/segitiga).
+2. **Inferensi:** 12 aturan IF–THEN, α-predikat memakai operator MIN.
+3. **Konsekuen:** konstanta z (Normal 100, Ringan 90, Sedang 80, Berat 65).
+4. **Defuzzifikasi:** rata-rata terbobot.
+""")
+        st.latex(r"z^* = \frac{\sum \alpha_i z_i}{\sum \alpha_i}")
+    with t4:
+        st.markdown("**Input 1: SpO₂ (%)** – parameter trapesium (a, b, c, d)")
+        tabel(["Himpunan", "Parameter"], himpunan(fis.SPO2_SETS))
+        st.markdown("**Input 2: Detak jantung (BPM)**")
+        tabel(["Himpunan", "Parameter"], himpunan(fis.HR_SETS))
+        st.markdown("**Output: tingkat kondisi (z\\*)**")
+        tabel(["Klasifikasi", "Konstanta z", "Rentang z*"],
+              list(zip(fis.SHORT, fis.ZK, ["≥ 95", "85 – < 95", "72,5 – < 85", "< 72,5"])))
+        st.markdown("**Rule base**")
+        tabel(["SpO₂ \\ BPM", *fis.HR_SETS],
+              [[s, *[fis.SHORT[i] for i in fis.RULE[n]]] for n, s in enumerate(fis.SPO2_SETS)])
+    with t5:
+        st.markdown("""
+1. Dini, M. Z., Rakhmatsyah, A., & Wardana, A. A. (2022). Detection of oxygen levels (SpO2) and heart rate using a pulse oximeter for classification of hypoxemia based on fuzzy logic. *JITEKI*, 8(1), 17–26. [DOI](https://doi.org/10.26555/jiteki.v8i1.22139)
+2. Darmawan, M. N., Syam, R., & Djatmiko, W. (2026). Pengembangan sistem monitoring detak jantung dan saturasi oksigen dalam darah berbasis Internet of Things menggunakan metode fuzzy. *Autocracy*, 9(1), 23–32. [DOI](https://doi.org/10.21009/autocracy.091.03)
+3. Jubran, A. (2015). Pulse oximetry. *Critical Care*, 19, 272. [DOI](https://doi.org/10.1186/s13054-015-0984-8)
+4. Allen, J. (2007). Photoplethysmography and its application in clinical physiological measurement. *Physiological Measurement*, 28(3), R1–R39. [DOI](https://doi.org/10.1088/0967-3334/28/3/R01)
+5. Takagi, T., & Sugeno, M. (1985). Fuzzy identification of systems and its applications to modeling and control. *IEEE Transactions on Systems, Man, and Cybernetics*, SMC-15(1), 116–132.
+6. Zadeh, L. A. (1965). Fuzzy sets. *Information and Control*, 8(3), 338–353.
+7. Analog Devices. *MAX30102 datasheet*. [PDF](https://wcm-cce.cldnet.analog.com/media/en/technical-documentation/data-sheets/MAX30102.pdf)
+""")
+
+
+def page_tentang():
+    st.subheader("Tentang Kami")
+    st.markdown("**Kelompok 4 | Fisika 5A**  \nUniversitas Pendidikan Indonesia")
+
+    st.markdown("#### Pembuat")
+    for kolom, (nama, nim, bidang) in zip(st.columns(4), ANGGOTA):
+        with kolom.container(border=True):
+            ada = [FOTO / f"{nim}.{e}" for e in ("jpg", "jpeg", "png") if (FOTO / f"{nim}.{e}").exists()]
+            if ada:
+                st.image(str(ada[0]), use_container_width=True)
+            else:       # template bila foto belum diunggah
+                st.markdown("<div style='height:180px;border:2px dashed #999;border-radius:8px;display:flex;"
+                            "align-items:center;justify-content:center;color:#999'>Foto</div>",
+                            unsafe_allow_html=True)
+            st.markdown(f"**{nama}**  \n{nim}  \n{bidang}")
+
+    st.markdown("#### Dosen Pengampu")
+    st.markdown("\n".join(f"- {d}" for d in DOSEN))
+    st.markdown("#### Mata Kuliah")
+    tabel(["Mata kuliah", "Syarat proyek", "Penerapan"], MATKUL)
+
+
 # ---------------------------------------------------------------- navigasi
 
 PAGES = {"Dashboard": page_dashboard, "Monitoring": page_monitoring,
-         "Analisis Fuzzy Sugeno": page_analisis, "Riwayat Pengukuran": page_riwayat}
+         "Analisis Fuzzy Sugeno": page_analisis, "Riwayat Pengukuran": page_riwayat,
+         "Informasi Sistem": page_informasi, "Tentang Kami": page_tentang}
 
 with st.sidebar:
     st.markdown("## SKRINING HIPOKSEMIA")
@@ -281,8 +409,9 @@ with st.sidebar:
     page = st.radio("Menu utama", list(PAGES), label_visibility="collapsed")
     st.divider()
     st.caption("Alat skrining, **bukan** diagnosis medis.")
-    st.caption("**KELOMPOK 4**  \nNeng Widia Hamdani (2402313)  \nRainta Allaia (2405322)  \n"
-               "Syam Syam Sanjaya (2404453)  \nYudhistira Aulia Chandra (2405265)  \n**FISIKA A | 2024**")
+    st.divider()
+    st.caption("**KELOMPOK 4 | FISIKA 5A**  \n" + "  \n".join(f"{n} ({i})" for n, i, _ in ANGGOTA)
+               + "  \n**Universitas Pendidikan Indonesia**")
 
 st.title("Sistem Skrining Dini Hipoksemia")
 st.caption("Berbasis sensor MAX30102 dan Fuzzy Inference System Sugeno orde nol")
